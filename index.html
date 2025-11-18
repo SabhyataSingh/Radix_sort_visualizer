@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Radix Sort Visualizer Pro</title>
+    <!-- Tailwind CSS for quick styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Custom CSS */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a; /* Dark slate */
+            color: white;
+        }
+
+        /* Array Box Styling */
+        .array-box {
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+        }
+
+        .highlight-processing {
+            background-color: #f59e0b !important; /* Amber-500 */
+            color: black !important;
+            transform: translateY(-10px) scale(1.1);
+            border: 2px solid white;
+            z-index: 10;
+        }
+
+        .highlight-sorted {
+            background-color: #10b981 !important; /* Emerald-500 */
+            color: white !important;
+        }
+
+        /* Bucket Styling */
+        .bucket {
+            transition: all 0.3s ease;
+            min-height: 150px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px border-slate-600;
+        }
+
+        .bucket-item {
+            animation: fallIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes fallIn {
+            0% { transform: translateY(-20px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Custom Scrollbar for buckets */
+        .bucket-content::-webkit-scrollbar {
+            width: 4px;
+        }
+        .bucket-content::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <!-- Header -->
+    <header class="text-center mb-8">
+        <h1 class="text-4xl font-bold text-cyan-400 mb-2">
+            <i class="fas fa-layer-group mr-2"></i>Radix Sort Visualizer
+        </h1>
+        <p class="text-slate-400">Sorting numbers digit by digit (LSD Method)</p>
+    </header>
+
+    <!-- Controls & Input -->
+    <div class="bg-slate-800 p-6 rounded-xl shadow-lg w-full max-w-4xl mb-8 border border-slate-700">
+        <div class="flex flex-col md:flex-row gap-4 items-end justify-between">
+            
+            <!-- Input Section -->
+            <div class="flex-1 w-full">
+                <label class="block text-sm text-slate-400 mb-1">Custom Input (Comma separated)</label>
+                <div class="flex gap-2">
+                    <input type="text" id="user-input" 
+                        placeholder="e.g. 170, 45, 75, 90, 802" 
+                        class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-white focus:outline-none focus:border-cyan-500 transition-colors">
+                    <button onclick="setCustomArray()" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded transition-colors whitespace-nowrap">
+                        Set
+                    </button>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-2 w-full md:w-auto">
+                <button onclick="generateRandomArray()" id="genBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded font-semibold transition-all shadow-lg active:scale-95">
+                    <i class="fas fa-dice mr-1"></i> Random
+                </button>
+                <button onclick="startSort()" id="sortBtn" class="flex-1 bg-cyan-500 hover:bg-cyan-600 text-black px-6 py-2 rounded font-bold transition-all shadow-lg active:scale-95">
+                    <i class="fas fa-play mr-1"></i> Start Sort
+                </button>
+                <button onclick="reset()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded font-semibold transition-all active:scale-95">
+                    <i class="fas fa-redo"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Speed Control -->
+        <div class="mt-4 flex items-center gap-3">
+            <span class="text-sm text-slate-400">Animation Speed:</span>
+            <input type="range" id="speed-slider" min="100" max="2000" value="800" class="w-48 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+            <span id="speed-val" class="text-xs text-cyan-400 font-mono">800ms</span>
+        </div>
+    </div>
+
+    <!-- Main Array Display -->
+    <div class="w-full max-w-5xl mb-8">
+        <div class="flex justify-between items-end mb-2">
+            <h3 class="text-xl font-semibold text-white">Current Array</h3>
+            <span id="status-text" class="text-cyan-400 font-mono text-sm animate-pulse">Ready to sort...</span>
+        </div>
+        <div id="array-display" class="flex flex-wrap justify-center gap-3 bg-slate-800/50 p-6 rounded-xl border border-slate-700 min-h-[100px] items-center">
+            <!-- Array items generated here -->
+        </div>
+    </div>
+
+    <!-- Buckets Display -->
+    <div class="w-full max-w-6xl">
+        <h3 class="text-xl font-semibold text-white mb-4 text-center">Buckets (0-9)</h3>
+        <div id="buckets-display" class="grid grid-cols-5 md:grid-cols-10 gap-3">
+            <!-- Buckets generated here -->
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-12 text-slate-600 text-sm">
+        <p>Radix Sort Visualization Project</p>
+    </footer>
+
+    <script>
+        // --- Configuration & State ---
+        const arrayContainer = document.getElementById('array-display');
+        const bucketsDisplay = document.getElementById('buckets-display');
+        const statusText = document.getElementById('status-text');
+        const inputField = document.getElementById('user-input');
+        const speedSlider = document.getElementById('speed-slider');
+        const speedValDisplay = document.getElementById('speed-val');
+
+        let data = [];
+        let animationSpeed = 800;
+        let isSorting = false;
+
+        // Speed Slider Logic
+        speedSlider.addEventListener('input', (e) => {
+            animationSpeed = 2100 - e.target.value; // Invert logic: High value = Fast speed (Low delay)
+            speedValDisplay.innerText = `${animationSpeed}ms`;
+        });
+
+        // --- Initialization Functions ---
+
+        function createBucketsUI() {
+            bucketsDisplay.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const bucket = document.createElement('div');
+                bucket.className = 'bucket bg-slate-800 border border-slate-600 rounded-lg flex flex-col overflow-hidden';
+                bucket.id = `bucket-${i}`;
+                
+                // Header
+                const header = document.createElement('div');
+                header.className = 'bg-slate-700 text-cyan-400 text-center py-1 font-bold border-b border-slate-600';
+                header.innerText = i;
+                
+                // Content Area
+                const content = document.createElement('div');
+                content.className = 'bucket-content flex flex-col-reverse items-center gap-2 p-2 h-full overflow-y-auto';
+                content.id = `bucket-content-${i}`;
+
+                bucket.appendChild(header);
+                bucket.appendChild(content);
+                bucketsDisplay.appendChild(bucket);
+            }
+        }
+
+        function generateRandomArray() {
+            if (isSorting) return;
+            data = [];
+            for (let i = 0; i < 12; i++) {
+                data.push(Math.floor(Math.random() * 900) + 10); // Random 10-999
+            }
+            renderArray();
+            statusText.innerText = "Random array generated. Ready.";
+            statusText.className = "text-cyan-400 font-mono text-sm";
+        }
+
+        function setCustomArray() {
+            if (isSorting) return;
+            const val = inputField.value;
+            if (!val) return showStatus("Please enter numbers!", "text-red-400");
+            
+            const strArr = val.split(',');
+            const numArr = strArr.map(num => {
+                const parsed = parseInt(num.trim());
+                return isNaN(parsed) ? null : parsed;
+            }).filter(n => n !== null);
+            
+            if (numArr.length === 0) {
+                showStatus("Invalid input! Enter numbers like: 12, 45, 99", "text-red-400");
+                return;
+            }
+            
+            data = numArr;
+            renderArray();
+            showStatus("Custom array set.", "text-green-400");
+        }
+
+        function renderArray(activeIndex = -1, digitIndex = -1) {
+            arrayContainer.innerHTML = '';
+            data.forEach((num, idx) => {
+                const box = document.createElement('div');
+                // Basic box styling
+                let classes = 'array-box w-12 h-12 md:w-14 md:h-14 flex items-center justify-center bg-white text-slate-900 font-bold rounded text-lg md:text-xl select-none';
+                
+                if (idx === activeIndex) {
+                    classes += ' highlight-processing';
+                }
+                
+                box.className = classes;
+                
+                // If highlighting a specific digit (advanced visual)
+                if (idx === activeIndex && digitIndex !== -1) {
+                    const strNum = num.toString();
+                    const targetDigitPos = strNum.length - 1 - digitIndex;
+                    
+                    if (targetDigitPos >= 0) {
+                        // Highlight specific digit logic could go here if we split the number into spans
+                        // For simplicity, we highlight the whole box red
+                        box.style.borderColor = '#ff4757'; 
+                    }
+                }
+
+                box.innerText = num;
+                arrayContainer.appendChild(box);
+            });
+        }
+
+        // --- Utility Functions ---
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function getDigit(num, place) {
+            return Math.floor(Math.abs(num) / Math.pow(10, place)) % 10;
+        }
+
+        function digitCount(num) {
+            if (num === 0) return 1;
+            return Math.floor(Math.log10(Math.abs(num))) + 1;
+        }
+
+        function mostDigits(nums) {
+            let maxDigits = 0;
+            for (let i = 0; i < nums.length; i++) {
+                maxDigits = Math.max(maxDigits, digitCount(nums[i]));
+            }
+            return maxDigits;
+        }
+
+        function showStatus(msg, colorClass = "text-cyan-400") {
+            statusText.innerText = msg;
+            statusText.className = `${colorClass} font-mono text-sm animate-pulse`;
+        }
+
+        function toggleControls(disabled) {
+            document.getElementById('genBtn').disabled = disabled;
+            document.getElementById('sortBtn').disabled = disabled;
+            inputField.disabled = disabled;
+            if(disabled) {
+                document.getElementById('genBtn').classList.add('opacity-50', 'cursor-not-allowed');
+                document.getElementById('sortBtn').classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                document.getElementById('genBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+                document.getElementById('sortBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function reset() {
+            window.location.reload();
+        }
+
+        // --- CORE ALGORITHM ---
+
+        async function startSort() {
+            if (data.length === 0) {
+                generateRandomArray();
+            }
+            
+            isSorting = true;
+            toggleControls(true);
+            createBucketsUI();
+
+            const maxDigitCount = mostDigits(data);
+
+            // Iterate through digit places (0 = units, 1 = tens, etc.)
+            for (let k = 0; k < maxDigitCount; k++) {
+                let bucketArrays = Array.from({ length: 10 }, () => []);
+                
+                showStatus(`SORTING PHASE: ${Math.pow(10, k)}'s place (Units/Tens/...)`);
+                
+                // --- DISTRIBUTION STEP ---
+                for (let i = 0; i < data.length; i++) {
+                    // 1. Highlight number in main array
+                    renderArray(i, k);
+                    
+                    const num = data[i];
+                    const digit = getDigit(num, k);
+                    
+                    // 2. Move to Logic Bucket
+                    bucketArrays[digit].push(num);
+
+                    // 3. Visual: Add to UI Bucket
+                    const bucketContent = document.getElementById(`bucket-content-${digit}`);
+                    const item = document.createElement('div');
+                    item.className = 'bucket-item bg-emerald-500 text-white text-xs font-bold py-1 px-2 rounded shadow w-full text-center mb-1';
+                    item.innerText = num;
+                    
+                    // Highlight the digit used for sorting in bold/red
+                    // (Simple text replacement for visual flair)
+                    // item.innerHTML = num.toString().replace(new RegExp(`(${digit})(?=[0-9]{${k}}$)`), '<span style="color:yellow; font-size:1.2em">$1</span>');
+
+                    bucketContent.appendChild(item);
+                    
+                    // Scroll to bottom of bucket to see new item
+                    bucketContent.scrollTop = bucketContent.scrollHeight;
+
+                    await sleep(animationSpeed);
+                }
+
+                // --- COLLECTION STEP ---
+                showStatus(`COLLECTING: Moving numbers back to array...`, "text-yellow-400");
+                await sleep(animationSpeed + 200);
+
+                // Rebuild data array from buckets
+                data = [].concat(...bucketArrays);
+                
+                // Visual: Clear buckets and update array
+                createBucketsUI(); // Clears visual buckets
+                renderArray(); // Shows new order in main array
+                
+                await sleep(animationSpeed);
+            }
+
+            // Finished
+            showStatus("SORTING COMPLETE! Array is sorted.", "text-green-400");
+            
+            // Final "Green Wave" animation
+            const boxes = document.querySelectorAll('.array-box');
+            for(let box of boxes) {
+                box.classList.add('highlight-sorted');
+                await sleep(50);
+            }
+
+            isSorting = false;
+            toggleControls(false);
+        }
+
+        // Init
+        createBucketsUI();
+        generateRandomArray();
+
+    </script>
+</body>
+</html>
